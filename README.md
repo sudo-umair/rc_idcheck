@@ -1,0 +1,87 @@
+# rc_idcheck
+
+ESX proximity ID check. Press **Z** to show the server ID and name of every nearby
+player above their head as a 3D NUI tag. The presser plays a tablet "checking"
+animation and their own tag renders in **yellow**; everyone else's is white.
+
+## Features
+
+- **Rebindable keybind** — registered via `RegisterKeyMapping`, so each player can
+  change it under *Settings → Key Bindings → FiveM* (default `Z`)
+- **NUI bubble tags** — same glass-bubble style as `rc_me`, with an ID-card icon,
+  ID badge, name, and pop-in animation
+- **Presser animation** — standing tablet gesture with a networked `prop_cs_tablet`
+  (other players see it); fully configurable in `config.lua`
+- **Server-authoritative** — the server decides who receives which tags and which
+  names; clients never receive data they aren't allowed to see (anti-metagaming)
+- **Admin settings menu** — `/idcheckadmin` (ox_lib dialog), changes apply live and
+  persist across restarts via server KVP
+- **Admin stealth** — optionally hide admin IDs/names from non-admin checks
+
+## Admin settings (`/idcheckadmin`)
+
+| Setting | Options | Default |
+|---|---|---|
+| Script enabled | on / off | on |
+| Visibility mode | Only the presser / Everyone nearby / Presser sees all, tagged see their own | Only the presser |
+| Name source | Character (RP) name / Account (FiveM) name / Both | Character |
+| Display duration | 1–60 s | 7 s |
+| Check range | 1–100 m | 10 m |
+| Cooldown | 0–300 s | 5 s |
+| Play animation | on / off | on |
+| Hide admins from non-admin ID checks | on / off | on |
+
+Access is restricted to the ESX groups in `Config.AdminGroups`
+(default: `admin`, `superadmin`). The save event re-validates the group
+server-side.
+
+### Admin stealth behaviour
+
+When **Hide admins** is on:
+
+- A non-admin pressing Z will **not** see tags for players in an admin group
+  (the data is never sent to their client).
+- An admin pressing Z still sees everyone, including other admins.
+- In *Everyone nearby* mode the filtering is applied per viewer — non-admin
+  viewers never receive admin tags, admin viewers do.
+- In *presser + tagged* mode, a hidden admin is not notified that they were
+  "checked" by a non-admin (since the presser couldn't see them anyway).
+
+## Visibility modes
+
+| Mode | Presser sees | Nearby players see |
+|---|---|---|
+| Only the presser | All nearby tags | Nothing (just the animation) |
+| Everyone nearby | All nearby tags | All nearby tags |
+| Presser + tagged | All nearby tags | Only their own tag |
+
+In every mode the presser's own tag is included and rendered yellow.
+
+## Installation
+
+1. Drop `rc_idcheck` into your resources folder.
+2. Add to `server.cfg` **after** `es_extended` and `ox_lib`:
+
+   ```cfg
+   ensure rc_idcheck
+   ```
+
+3. (Optional) Adjust defaults, admin groups, animation, or keybind in `config.lua`.
+
+## Dependencies
+
+- [es_extended](https://github.com/esx-framework/esx_core)
+- [ox_lib](https://github.com/overextended/ox_lib)
+
+## Notes
+
+- **OneSync is required.** Unlike `rc_me` (which broadcasts and lets clients filter
+  by distance), this script gathers nearby players **on the server** so that hidden
+  admins and unauthorized viewers never receive the data at all. Server-side
+  `GetPlayerPed` / `GetEntityCoords` only work with OneSync enabled (the default on
+  modern FiveM/txAdmin servers).
+
+- Settings changed in-game are stored via FiveM resource KVP and override
+  `Config.Defaults` after a restart. To reset to config defaults, stop the
+  resource and clear the KVP (or change values back via `/idcheckadmin`).
+- The cooldown and all permission checks are enforced server-side.
