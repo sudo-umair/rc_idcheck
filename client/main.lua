@@ -189,6 +189,9 @@ RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
         animOptions[#animOptions + 1] = { value = preset.id, label = preset.label }
     end
 
+    -- Number fields: `default` shows the current value on up-to-date ox_lib
+    -- builds; `placeholder` shows it on older builds that ignore number
+    -- defaults. Left empty, the current value is kept (handled server-side).
     local input = lib.inputDialog('ID Check — Admin Settings', {
         {
             type = 'checkbox', label = 'Script enabled',
@@ -216,17 +219,20 @@ RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
         },
         {
             type = 'number', label = 'Display duration (seconds)',
-            default = settings.duration, required = true,
+            description = 'Leave empty to keep the current value',
+            default = settings.duration, placeholder = tostring(settings.duration),
             min = Config.Limits.duration.min, max = Config.Limits.duration.max,
         },
         {
             type = 'number', label = 'Check range (metres)',
-            default = settings.range, required = true,
+            description = 'Leave empty to keep the current value',
+            default = settings.range, placeholder = tostring(settings.range),
             min = Config.Limits.range.min, max = Config.Limits.range.max,
         },
         {
             type = 'number', label = 'Cooldown (seconds)',
-            default = settings.cooldown, required = true,
+            description = 'Leave empty to keep the current value',
+            default = settings.cooldown, placeholder = tostring(settings.cooldown),
             min = Config.Limits.cooldown.min, max = Config.Limits.cooldown.max,
         },
         {
@@ -251,9 +257,9 @@ RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
         enabled     = input[1],
         visibility  = input[2],
         nameSource  = input[3],
-        duration    = input[4],
-        range       = input[5],
-        cooldown    = input[6],
+        duration    = input[4],   -- nil = keep current
+        range       = input[5],   -- nil = keep current
+        cooldown    = input[6],   -- nil = keep current
         animation   = input[7],
         animationId = input[8],
         hideAdmins  = input[9],

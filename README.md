@@ -33,9 +33,9 @@ animation and their own tag renders in **yellow**; everyone else's is white.
 | Animation style | Tablet check / Clipboard / Phone check / Binoculars / Salute | Tablet check |
 | Hide admins from non-admin ID checks | on / off | on |
 
-Animation presets are defined in `Config.Animations` — add your own entries
-(id, label, dict, anim, optional prop) and they automatically appear in the
-dropdown.
+Number fields left empty keep their current value. Animation presets are
+defined in `Config.Animations` — add your own entries (id, label, dict, anim,
+optional prop) and they automatically appear in the dropdown.
 
 Access is restricted to the ESX groups in `Config.AdminGroups`
 (default: `admin`, `superadmin`). The save event re-validates the group
@@ -87,6 +87,10 @@ In every mode the presser's own tag is included and rendered yellow.
   `GetPlayerPed` / `GetEntityCoords` only work with OneSync enabled (the default on
   modern FiveM/txAdmin servers).
 
+- If the number inputs in `/idcheckadmin` show only grey placeholder values
+  instead of editable defaults, your `ox_lib` build is outdated (older builds
+  ignore `default` on number fields) — the script still works, but updating
+  ox_lib is recommended.
 - Settings changed in-game are stored via FiveM resource KVP and override
   `Config.Defaults` after a restart. To reset to config defaults, stop the
   resource and clear the KVP (or change values back via `/idcheckadmin`).
