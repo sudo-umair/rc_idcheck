@@ -139,12 +139,12 @@ RegisterNetEvent('rc_idcheck:request', function()
             :format(src, #tags, settings.visibility))
     end
 
-    -- the presser always receives their (filtered) view + the animation flag
+    -- the presser always receives their (filtered) view + the animation preset to play
     TriggerClientEvent('rc_idcheck:show', src, {
         tags     = visibleTags(tags, presserIsAdmin),
         duration = settings.duration,
         range    = settings.range,
-        anim     = settings.animation,
+        anim     = settings.animation and settings.animationId or nil,
     })
 
     if settings.visibility == 'everyone' then
@@ -192,9 +192,13 @@ end, false)
 
 -- whitelisted values for enum settings
 local validEnums = {
-    visibility = { presser = true, everyone = true, presser_tagged = true },
-    nameSource = { character = true, account = true, both = true },
+    visibility  = { presser = true, everyone = true, presser_tagged = true },
+    nameSource  = { character = true, account = true, both = true },
+    animationId = {},   -- filled from Config.Animations below
 }
+for _, preset in ipairs(Config.Animations) do
+    validEnums.animationId[preset.id] = true
+end
 
 RegisterNetEvent('rc_idcheck:saveSettings', function(new)
     local src = source

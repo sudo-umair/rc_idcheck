@@ -10,8 +10,9 @@ animation and their own tag renders in **yellow**; everyone else's is white.
   change it under *Settings → Key Bindings → FiveM* (default `Z`)
 - **NUI bubble tags** — same glass-bubble style as `rc_me`, with an ID-card icon,
   ID badge, name, and pop-in animation
-- **Presser animation** — standing tablet gesture with a networked `prop_cs_tablet`
-  (other players see it); fully configurable in `config.lua`
+- **Presser animation** — admin-selectable preset (tablet, clipboard, phone,
+  binoculars, salute) with networked props other players can see; extendable
+  in `config.lua`
 - **Server-authoritative** — the server decides who receives which tags and which
   names; clients never receive data they aren't allowed to see (anti-metagaming)
 - **Admin settings menu** — `/idcheckadmin` (ox_lib dialog), changes apply live and
@@ -29,7 +30,12 @@ animation and their own tag renders in **yellow**; everyone else's is white.
 | Check range | 1–100 m | 10 m |
 | Cooldown | 0–300 s | 5 s |
 | Play animation | on / off | on |
+| Animation style | Tablet check / Clipboard / Phone check / Binoculars / Salute | Tablet check |
 | Hide admins from non-admin ID checks | on / off | on |
+
+Animation presets are defined in `Config.Animations` — add your own entries
+(id, label, dict, anim, optional prop) and they automatically appear in the
+dropdown.
 
 Access is restricted to the ESX groups in `Config.AdminGroups`
 (default: `admin`, `superadmin`). The save event re-validates the group

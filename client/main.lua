@@ -19,6 +19,12 @@ RegisterKeyMapping(Config.Command, 'Check nearby player IDs', 'keyboard', Config
 -- Animation (presser only — ped tasks & networked props sync to other players)
 -----------------------------------------------------------------------------
 
+-- preset id -> definition lookup
+local animPresets = {}
+for _, preset in ipairs(Config.Animations) do
+    animPresets[preset.id] = preset
+end
+
 local function stopAnimation()
     if tabletProp and DoesEntityExist(tabletProp) then
         DeleteEntity(tabletProp)
@@ -31,8 +37,8 @@ local function stopAnimation()
     end
 end
 
-local function playAnimation(durationMs)
-    local cfg = Config.Animation
+local function playAnimation(durationMs, animId)
+    local cfg = animPresets[animId] or Config.Animations[1]
     if not cfg or animPlaying then return end
 
     local ped = PlayerPedId()
@@ -166,7 +172,7 @@ RegisterNetEvent('rc_idcheck:show', function(payload)
     end
 
     if payload.anim then
-        playAnimation(duration)
+        playAnimation(duration, payload.anim)
     end
 
     startThread()
@@ -177,6 +183,12 @@ end)
 -----------------------------------------------------------------------------
 
 RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
+    -- animation dropdown options from the config presets
+    local animOptions = {}
+    for _, preset in ipairs(Config.Animations) do
+        animOptions[#animOptions + 1] = { value = preset.id, label = preset.label }
+    end
+
     local input = lib.inputDialog('ID Check — Admin Settings', {
         {
             type = 'checkbox', label = 'Script enabled',
@@ -222,6 +234,12 @@ RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
             checked = settings.animation,
         },
         {
+            type = 'select', label = 'Animation style',
+            description = 'Animation played by the player checking IDs',
+            default = settings.animationId, required = true,
+            options = animOptions,
+        },
+        {
             type = 'checkbox', label = 'Hide admins from non-admin ID checks',
             checked = settings.hideAdmins,
         },
@@ -230,14 +248,15 @@ RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
     if not input then return end   -- dialog cancelled
 
     TriggerServerEvent('rc_idcheck:saveSettings', {
-        enabled    = input[1],
-        visibility = input[2],
-        nameSource = input[3],
-        duration   = input[4],
-        range      = input[5],
-        cooldown   = input[6],
-        animation  = input[7],
-        hideAdmins = input[8],
+        enabled     = input[1],
+        visibility  = input[2],
+        nameSource  = input[3],
+        duration    = input[4],
+        range       = input[5],
+        cooldown    = input[6],
+        animation   = input[7],
+        animationId = input[8],
+        hideAdmins  = input[9],
     })
 end)
 

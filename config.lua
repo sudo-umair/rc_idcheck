@@ -25,6 +25,7 @@ Config.Defaults = {
     range      = 10.0,         -- metres around the presser
     cooldown   = 5,            -- seconds between checks per player (0 to disable)
     animation  = true,         -- play the checking animation on the presser
+    animationId = 'tablet',    -- which Config.Animations preset to play (admin-selectable)
     hideAdmins = true,         -- hide admin IDs/names from non-admin pressers
 }
 
@@ -53,19 +54,73 @@ Config.Command    = 'idcheck'
 Config.DefaultKey = 'Z'
 
 -----------------------------------------------------------------------------
--- Animation played by the presser (tablet "checking" gesture)
--- Set prop = nil to play the animation without the tablet object.
+-- Animation presets played by the presser
+-- The active preset is chosen in the admin menu (Defaults.animationId).
+-- id    : internal value stored in settings (must be unique)
+-- label : shown in the admin menu dropdown
+-- prop  : optional handheld object; set to nil for prop-less animations
 -----------------------------------------------------------------------------
 
-Config.Animation = {
-    dict = 'amb@world_human_seat_wall_tablet@female@base',
-    anim = 'base',
-    flag = 49,    -- upper body + loop + allow movement
-    prop = {
-        model    = 'prop_cs_tablet',
-        bone     = 28422,
-        offset   = vector3(-0.05, 0.0, 0.0),
-        rotation = vector3(20.0, -90.0, 0.0),
+Config.Animations = {
+    {
+        id    = 'tablet',
+        label = 'Tablet check',
+        dict  = 'amb@world_human_seat_wall_tablet@female@base',
+        anim  = 'base',
+        flag  = 49,    -- upper body + loop + allow movement
+        prop  = {
+            model    = 'prop_cs_tablet',
+            bone     = 28422,
+            offset   = vector3(-0.05, 0.0, 0.0),
+            rotation = vector3(20.0, -90.0, 0.0),
+        },
+    },
+    {
+        id    = 'clipboard',
+        label = 'Clipboard',
+        dict  = 'amb@world_human_clipboard@male@idle_a',
+        anim  = 'idle_c',
+        flag  = 49,
+        prop  = {
+            model    = 'p_amb_clipboard_01',
+            bone     = 36029,
+            offset   = vector3(0.16, 0.08, 0.1),
+            rotation = vector3(-130.0, -50.0, 0.0),
+        },
+    },
+    {
+        id    = 'phone',
+        label = 'Phone check',
+        dict  = 'cellphone@',
+        anim  = 'cellphone_text_read_base',
+        flag  = 49,
+        prop  = {
+            model    = 'prop_npc_phone_02',
+            bone     = 28422,
+            offset   = vector3(0.0, 0.0, 0.0),
+            rotation = vector3(0.0, 0.0, 0.0),
+        },
+    },
+    {
+        id    = 'binoculars',
+        label = 'Binoculars',
+        dict  = 'amb@world_human_binoculars@male@idle_a',
+        anim  = 'idle_c',
+        flag  = 49,
+        prop  = {
+            model    = 'prop_binoc_01',
+            bone     = 28422,
+            offset   = vector3(0.0, 0.0, 0.0),
+            rotation = vector3(0.0, 0.0, 0.0),
+        },
+    },
+    {
+        id    = 'salute',
+        label = 'Salute (no prop)',
+        dict  = 'mp_player_int_uppersalute',
+        anim  = 'mp_player_int_salute',
+        flag  = 49,
+        prop  = nil,
     },
 }
 
