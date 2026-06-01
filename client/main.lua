@@ -231,100 +231,144 @@ end)
 
 -----------------------------------------------------------------------------
 -- Admin settings menu
+-- Compact ox_lib context menu: one row per setting showing its current
+-- value; each change saves immediately (the server accepts partial tables).
 -----------------------------------------------------------------------------
 
+local ENUM_LABELS = {
+    visibility = {
+        order  = { 'presser', 'everyone', 'presser_tagged' },
+        labels = {
+            presser        = 'Only the presser',
+            everyone       = 'Everyone nearby',
+            presser_tagged = 'Presser sees all, tagged see their own',
+        },
+    },
+    nameSource = {
+        order  = { 'character', 'account', 'both' },
+        labels = {
+            character = 'Character (RP) name',
+            account   = 'Account (FiveM) name',
+            both      = 'Character + account name',
+        },
+    },
+    renderMode = {
+        order  = { 'nui', 'native' },
+        labels = {
+            nui    = 'NUI bubbles (styled)',
+            native = 'Native 3D text (lightweight)',
+        },
+    },
+    animationId = { order = {}, labels = {} },   -- filled from Config.Animations below
+}
+for _, preset in ipairs(Config.Animations) do
+    local enum = ENUM_LABELS.animationId
+    enum.order[#enum.order + 1] = preset.id
+    enum.labels[preset.id] = preset.label
+end
+
+local openAdminMenu   -- forward declaration
+
+-- save one setting, update the local copy, and refresh the menu
+local function saveSetting(settings, key, value)
+    settings[key] = value
+    TriggerServerEvent('rc_idcheck:saveSettings', { [key] = value })
+    openAdminMenu(settings)
+end
+
+-- toggle row: flips the value on click
+local function toggleOption(settings, key, title)
+    return {
+        title       = title,
+        description = settings[key] and 'On' or 'Off',
+        icon        = settings[key] and 'toggle-on' or 'toggle-off',
+        iconColor   = settings[key] and '#f5c518' or '#9ca3af',
+        onSelect    = function()
+            saveSetting(settings, key, not settings[key])
+        end,
+    }
+end
+
+-- enum row: opens a sub-menu listing the choices, current one marked
+local function enumOption(settings, key, title, icon)
+    local enum = ENUM_LABELS[key]
+    return {
+        title       = title,
+        description = enum.labels[settings[key]] or tostring(settings[key]),
+        icon        = icon,
+        arrow       = true,
+        onSelect    = function()
+            local options = {}
+            for _, value in ipairs(enum.order) do
+                options[#options + 1] = {
+                    title    = enum.labels[value],
+                    icon     = settings[key] == value and 'circle-check' or 'circle',
+                    onSelect = function()
+                        saveSetting(settings, key, value)
+                    end,
+                }
+            end
+            lib.registerContext({
+                id      = 'rc_idcheck_admin_' .. key,
+                title   = title,
+                menu    = 'rc_idcheck_admin',
+                options = options,
+            })
+            lib.showContext('rc_idcheck_admin_' .. key)
+        end,
+    }
+end
+
+-- number row: opens a single-field prompt
+local function numberOption(settings, key, title, icon, unit)
+    local lim = Config.Limits[key]
+    return {
+        title       = title,
+        description = ('%s %s'):format(settings[key], unit),
+        icon        = icon,
+        arrow       = true,
+        onSelect    = function()
+            local input = lib.inputDialog(title, {
+                {
+                    type = 'number',
+                    label = ('%s (%s - %s %s)'):format(title, lim.min, lim.max, unit),
+                    default = settings[key], placeholder = tostring(settings[key]),
+                    min = lim.min, max = lim.max,
+                },
+            })
+            local value = input and tonumber(input[1])
+            if value then
+                saveSetting(settings, key, math.min(math.max(value, lim.min), lim.max))
+            else
+                openAdminMenu(settings)   -- cancelled / empty: keep current, go back
+            end
+        end,
+    }
+end
+
+openAdminMenu = function(settings)
+    lib.registerContext({
+        id      = 'rc_idcheck_admin',
+        title   = 'ID Check — Admin Settings',
+        options = {
+            toggleOption(settings, 'enabled', 'Script enabled'),
+            enumOption(settings, 'visibility', 'Visibility mode', 'eye'),
+            enumOption(settings, 'nameSource', 'Name source', 'id-card'),
+            enumOption(settings, 'renderMode', 'Render style', 'paintbrush'),
+            numberOption(settings, 'duration', 'Display duration', 'clock', 'seconds'),
+            numberOption(settings, 'range', 'Check range', 'ruler-horizontal', 'metres'),
+            numberOption(settings, 'cooldown', 'Cooldown', 'hourglass-half', 'seconds'),
+            toggleOption(settings, 'animation', 'Play animation on the presser'),
+            enumOption(settings, 'animationId', 'Animation style', 'person-walking'),
+            toggleOption(settings, 'hideAdmins', 'Hide admins from non-admin ID checks'),
+        },
+    })
+
+    lib.showContext('rc_idcheck_admin')
+end
+
 RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
-    -- animation dropdown options from the config presets
-    local animOptions = {}
-    for _, preset in ipairs(Config.Animations) do
-        animOptions[#animOptions + 1] = { value = preset.id, label = preset.label }
-    end
-
-    -- Number fields: `default` shows the current value on up-to-date ox_lib
-    -- builds; `placeholder` shows it on older builds that ignore number
-    -- defaults. Left empty, the current value is kept (handled server-side).
-    local input = lib.inputDialog('ID Check — Admin Settings', {
-        {
-            type = 'checkbox', label = 'Script enabled',
-            checked = settings.enabled,
-        },
-        {
-            type = 'select', label = 'Visibility mode',
-            description = 'Who sees the ID tags when a player presses the key',
-            default = settings.visibility, required = true,
-            options = {
-                { value = 'presser',        label = 'Only the presser' },
-                { value = 'everyone',       label = 'Everyone nearby' },
-                { value = 'presser_tagged', label = 'Presser sees all, tagged see their own' },
-            },
-        },
-        {
-            type = 'select', label = 'Name source',
-            description = 'Which name is shown next to the server ID',
-            default = settings.nameSource, required = true,
-            options = {
-                { value = 'character', label = 'Character (RP) name' },
-                { value = 'account',   label = 'Account (FiveM) name' },
-                { value = 'both',      label = 'Character + account name' },
-            },
-        },
-        {
-            type = 'select', label = 'Render style',
-            description = 'How the ID tags are drawn above heads',
-            default = settings.renderMode, required = true,
-            options = {
-                { value = 'nui',    label = 'NUI bubbles (styled)' },
-                { value = 'native', label = 'Native 3D text (lightweight)' },
-            },
-        },
-        {
-            type = 'number', label = 'Display duration (seconds)',
-            description = 'Leave empty to keep the current value',
-            default = settings.duration, placeholder = tostring(settings.duration),
-            min = Config.Limits.duration.min, max = Config.Limits.duration.max,
-        },
-        {
-            type = 'number', label = 'Check range (metres)',
-            description = 'Leave empty to keep the current value',
-            default = settings.range, placeholder = tostring(settings.range),
-            min = Config.Limits.range.min, max = Config.Limits.range.max,
-        },
-        {
-            type = 'number', label = 'Cooldown (seconds)',
-            description = 'Leave empty to keep the current value',
-            default = settings.cooldown, placeholder = tostring(settings.cooldown),
-            min = Config.Limits.cooldown.min, max = Config.Limits.cooldown.max,
-        },
-        {
-            type = 'checkbox', label = 'Play animation on the presser',
-            checked = settings.animation,
-        },
-        {
-            type = 'select', label = 'Animation style',
-            description = 'Animation played by the player checking IDs',
-            default = settings.animationId, required = true,
-            options = animOptions,
-        },
-        {
-            type = 'checkbox', label = 'Hide admins from non-admin ID checks',
-            checked = settings.hideAdmins,
-        },
-    })
-
-    if not input then return end   -- dialog cancelled
-
-    TriggerServerEvent('rc_idcheck:saveSettings', {
-        enabled     = input[1],
-        visibility  = input[2],
-        nameSource  = input[3],
-        renderMode  = input[4],
-        duration    = input[5],   -- nil = keep current
-        range       = input[6],   -- nil = keep current
-        cooldown    = input[7],   -- nil = keep current
-        animation   = input[8],
-        animationId = input[9],
-        hideAdmins  = input[10],
-    })
+    openAdminMenu(settings)
 end)
 
 -----------------------------------------------------------------------------

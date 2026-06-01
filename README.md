@@ -16,8 +16,9 @@ animation and their own tag renders in **yellow**; everyone else's is white.
   in `config.lua`
 - **Server-authoritative** — the server decides who receives which tags and which
   names; clients never receive data they aren't allowed to see (anti-metagaming)
-- **Admin settings menu** — `/idcheckadmin` (ox_lib dialog), changes apply live and
-  persist across restarts via server KVP
+- **Admin settings menu** — `/idcheckadmin`, a compact ox_lib context menu showing
+  every setting's current value; each change saves instantly and persists across
+  restarts via server KVP
 - **Admin stealth** — optionally hide admin IDs/names from non-admin checks
 
 ## Admin settings (`/idcheckadmin`)
@@ -35,9 +36,11 @@ animation and their own tag renders in **yellow**; everyone else's is white.
 | Animation style | Tablet check / Clipboard / Phone check / Binoculars / Salute | Tablet check |
 | Hide admins from non-admin ID checks | on / off | on |
 
-Number fields left empty keep their current value. Animation presets are
-defined in `Config.Animations` — add your own entries (id, label, dict, anim,
-optional prop) and they automatically appear in the dropdown.
+Each setting is a row in the menu — toggles flip on click, dropdowns open a
+sub-menu, numbers open a small prompt (cancel keeps the current value).
+Animation presets are defined in `Config.Animations` — add your own entries
+(id, label, dict, anim, optional prop) and they automatically appear in the
+menu.
 
 Access is restricted to the ESX groups in `Config.AdminGroups`
 (default: `admin`, `superadmin`). The save event re-validates the group
@@ -89,7 +92,7 @@ In every mode the presser's own tag is included and rendered yellow.
   `GetPlayerPed` / `GetEntityCoords` only work with OneSync enabled (the default on
   modern FiveM/txAdmin servers).
 
-- If the number inputs in `/idcheckadmin` show only grey placeholder values
+- If the number prompts in `/idcheckadmin` show only grey placeholder values
   instead of editable defaults, your `ox_lib` build is outdated (older builds
   ignore `default` on number fields) — the script still works, but updating
   ox_lib is recommended.
