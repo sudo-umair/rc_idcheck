@@ -21,6 +21,8 @@ Config.Defaults = {
     nameSource = 'character',  -- 'character' = ESX character name
                                -- 'account'   = FiveM account/player name
                                -- 'both'      = "Character (Account)"
+    renderMode = 'nui',        -- 'nui'    = styled HTML bubbles
+                               -- 'native' = lightweight GTA 3D text
     duration   = 7,            -- seconds the tags stay on screen
     range      = 10.0,         -- metres around the presser
     cooldown   = 5,            -- seconds between checks per player (0 to disable)
@@ -122,6 +124,18 @@ Config.Animations = {
         flag  = 49,
         prop  = nil,
     },
+}
+
+-----------------------------------------------------------------------------
+-- Native 3D text style (used when render style is set to 'native')
+-- Colours mirror the NUI bubble palette.
+-----------------------------------------------------------------------------
+
+Config.NativeText = {
+    font  = 4,
+    scale = 0.35,
+    colour        = { 242, 243, 245 },   -- everyone else (white)
+    presserColour = { 245, 197, 24 },    -- the player who pressed the key (yellow)
 }
 
 -----------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 local active = {}            -- [serverId] = { name, presser, expires }
 local drawDistance = 15.0    -- updated from each show payload (range + buffer)
+local renderMode = 'nui'     -- updated from each show payload ('nui' | 'native')
 local threadRunning = false
 local lastPayload = ''
 
@@ -81,13 +82,11 @@ end
 -- Render
 -----------------------------------------------------------------------------
 
--- Build the list of tags to draw this frame. The NUI side keeps one DOM
--- element per serverId and only updates positions, so per-frame updates
--- never destroy/recreate elements (which would replay the pop-in animation).
-local function buildTags()
+-- Collect the tags visible this frame, with the world position to draw at.
+local function gatherTags()
     local now = GetGameTimer()
     local myCoords = GetEntityCoords(PlayerPedId())
-    local tags = {}
+    local entries = {}
 
     for serverId, tag in pairs(active) do
         if now >= tag.expires then
@@ -97,29 +96,86 @@ local function buildTags()
             local pedPtr = plyIdx ~= -1 and GetPlayerPed(plyIdx) or 0
             if pedPtr ~= 0 then
                 local coords = GetEntityCoords(pedPtr)
-                local dist = #(coords - myCoords)
-                if dist <= drawDistance then
-                    local onScreen, sx, sy = GetScreenCoordFromWorldCoord(
-                        coords.x + Config.OffsetX,
-                        coords.y + Config.OffsetY,
-                        coords.z + Config.OffsetZ
-                    )
-                    if onScreen then
-                        tags[#tags + 1] = {
-                            key     = serverId,
-                            id      = serverId,
-                            name    = tag.name,
-                            presser = tag.presser,
-                            x       = sx,
-                            y       = sy,
-                        }
-                    end
+                if #(coords - myCoords) <= drawDistance then
+                    entries[#entries + 1] = {
+                        serverId = serverId,
+                        name     = tag.name,
+                        presser  = tag.presser,
+                        coords   = vector3(
+                            coords.x + Config.OffsetX,
+                            coords.y + Config.OffsetY,
+                            coords.z + Config.OffsetZ
+                        ),
+                    }
                 end
             end
         end
     end
 
-    return tags
+    return entries
+end
+
+-- NUI path: the NUI side keeps one DOM element per serverId and only updates
+-- positions, so per-frame updates never destroy/recreate elements (which
+-- would replay the pop-in animation).
+local function clearNui()
+    if lastPayload ~= '' then
+        SendNUIMessage({ action = 'render', tags = {} })
+        lastPayload = ''
+    end
+end
+
+local function renderNui(entries)
+    local tags = {}
+    for _, e in ipairs(entries) do
+        local onScreen, sx, sy = GetScreenCoordFromWorldCoord(e.coords.x, e.coords.y, e.coords.z)
+        if onScreen then
+            tags[#tags + 1] = {
+                key     = e.serverId,
+                id      = e.serverId,
+                name    = e.name,
+                presser = e.presser,
+                x       = sx,
+                y       = sy,
+            }
+        end
+    end
+
+    local payload = json.encode(tags)
+    if payload ~= lastPayload then
+        if Config.Debug then
+            print(('[rc_idcheck] SendNUIMessage tags=%d'):format(#tags))
+        end
+        SendNUIMessage({ action = 'render', tags = tags })
+        lastPayload = payload
+    end
+end
+
+-- Native path: classic GTA 3D text, drawn every frame.
+local function drawNativeTag(coords, text, isPresser)
+    local style = Config.NativeText
+    local col = isPresser and style.presserColour or style.colour
+
+    SetDrawOrigin(coords.x, coords.y, coords.z, 0)
+    SetTextFont(style.font)
+    SetTextScale(style.scale, style.scale)
+    SetTextProportional(1)
+    SetTextColour(col[1], col[2], col[3], 255)
+    SetTextCentre(true)
+    SetTextOutline()
+    BeginTextCommandDisplayText('STRING')
+    AddTextComponentSubstringPlayerName(text)
+    EndTextCommandDisplayText(0.0, 0.0)
+    ClearDrawOrigin()
+end
+
+local function renderNative(entries)
+    clearNui()   -- in case the admin switched modes while tags were on screen
+    for _, e in ipairs(entries) do
+        -- strip GTA text format tokens (~r~ etc.) so names can't inject colours
+        local name = e.name:gsub('~', '')
+        drawNativeTag(e.coords, ('[%d] %s'):format(e.serverId, name), e.presser)
+    end
 end
 
 local function startThread()
@@ -128,23 +184,17 @@ local function startThread()
 
     CreateThread(function()
         while next(active) ~= nil do
-            local tags = buildTags()
-            local payload = json.encode(tags)
-            if payload ~= lastPayload then
-                if Config.Debug then
-                    print(('[rc_idcheck] SendNUIMessage tags=%d'):format(#tags))
-                end
-                SendNUIMessage({ action = 'render', tags = tags })
-                lastPayload = payload
+            local entries = gatherTags()
+            if renderMode == 'native' then
+                renderNative(entries)
+            else
+                renderNui(entries)
             end
             Wait(0)
         end
 
         -- nothing left to show
-        if lastPayload ~= '' then
-            SendNUIMessage({ action = 'render', tags = {} })
-            lastPayload = ''
-        end
+        clearNui()
         threadRunning = false
     end)
 end
@@ -159,6 +209,7 @@ RegisterNetEvent('rc_idcheck:show', function(payload)
     local duration = (payload.duration or Config.Defaults.duration) * 1000
     local expires = GetGameTimer() + duration
     drawDistance = (payload.range or Config.Defaults.range) + 5.0
+    renderMode = payload.render or Config.Defaults.renderMode
 
     -- keyed by serverId so overlapping checks update tags instead of stacking duplicates
     for _, tag in ipairs(payload.tags) do
@@ -218,6 +269,15 @@ RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
             },
         },
         {
+            type = 'select', label = 'Render style',
+            description = 'How the ID tags are drawn above heads',
+            default = settings.renderMode, required = true,
+            options = {
+                { value = 'nui',    label = 'NUI bubbles (styled)' },
+                { value = 'native', label = 'Native 3D text (lightweight)' },
+            },
+        },
+        {
             type = 'number', label = 'Display duration (seconds)',
             description = 'Leave empty to keep the current value',
             default = settings.duration, placeholder = tostring(settings.duration),
@@ -257,12 +317,13 @@ RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
         enabled     = input[1],
         visibility  = input[2],
         nameSource  = input[3],
-        duration    = input[4],   -- nil = keep current
-        range       = input[5],   -- nil = keep current
-        cooldown    = input[6],   -- nil = keep current
-        animation   = input[7],
-        animationId = input[8],
-        hideAdmins  = input[9],
+        renderMode  = input[4],
+        duration    = input[5],   -- nil = keep current
+        range       = input[6],   -- nil = keep current
+        cooldown    = input[7],   -- nil = keep current
+        animation   = input[8],
+        animationId = input[9],
+        hideAdmins  = input[10],
     })
 end)
 

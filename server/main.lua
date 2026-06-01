@@ -144,6 +144,7 @@ RegisterNetEvent('rc_idcheck:request', function()
         tags     = visibleTags(tags, presserIsAdmin),
         duration = settings.duration,
         range    = settings.range,
+        render   = settings.renderMode,
         anim     = settings.animation and settings.animationId or nil,
     })
 
@@ -155,6 +156,7 @@ RegisterNetEvent('rc_idcheck:request', function()
                     tags     = visibleTags(tags, targetIsAdmin),
                     duration = settings.duration,
                     range    = settings.range,
+                    render   = settings.renderMode,
                 })
             end
         end
@@ -169,6 +171,7 @@ RegisterNetEvent('rc_idcheck:request', function()
                         tags     = { { id = t.id, name = t.name, presser = false } },
                         duration = settings.duration,
                         range    = settings.range,
+                        render   = settings.renderMode,
                     })
                 end
             end
@@ -194,6 +197,7 @@ end, false)
 local validEnums = {
     visibility  = { presser = true, everyone = true, presser_tagged = true },
     nameSource  = { character = true, account = true, both = true },
+    renderMode  = { nui = true, native = true },
     animationId = {},   -- filled from Config.Animations below
 }
 for _, preset in ipairs(Config.Animations) do

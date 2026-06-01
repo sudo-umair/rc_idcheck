@@ -8,8 +8,9 @@ animation and their own tag renders in **yellow**; everyone else's is white.
 
 - **Rebindable keybind** — registered via `RegisterKeyMapping`, so each player can
   change it under *Settings → Key Bindings → FiveM* (default `Z`)
-- **NUI bubble tags** — same glass-bubble style as `rc_me`, with an ID-card icon,
-  ID badge, name, and pop-in animation
+- **Two render styles** — styled NUI glass bubbles (same look as `rc_me`, with
+  ID-card icon and pop-in animation) or lightweight native GTA 3D text;
+  switchable from the admin menu
 - **Presser animation** — admin-selectable preset (tablet, clipboard, phone,
   binoculars, salute) with networked props other players can see; extendable
   in `config.lua`
@@ -26,6 +27,7 @@ animation and their own tag renders in **yellow**; everyone else's is white.
 | Script enabled | on / off | on |
 | Visibility mode | Only the presser / Everyone nearby / Presser sees all, tagged see their own | Only the presser |
 | Name source | Character (RP) name / Account (FiveM) name / Both | Character |
+| Render style | NUI bubbles (styled) / Native 3D text (lightweight) | NUI bubbles |
 | Display duration | 1–60 s | 7 s |
 | Check range | 1–100 m | 10 m |
 | Cooldown | 0–300 s | 5 s |
