@@ -231,9 +231,13 @@ end)
 
 -----------------------------------------------------------------------------
 -- Admin settings menu
--- Compact ox_lib context menu: one row per setting showing its current
--- value; each change saves immediately (the server accepts partial tables).
+-- Grouped ox_lib context menus, one row per setting with its current value;
+-- each change saves immediately (the server accepts partial tables).
+-- Menus are kept short enough to never scroll: re-registering a menu (needed
+-- to refresh values after a change) resets its scroll position in ox_lib.
 -----------------------------------------------------------------------------
+
+local MAIN_MENU = 'rc_idcheck_admin'
 
 local ENUM_LABELS = {
     visibility = {
@@ -267,30 +271,33 @@ for _, preset in ipairs(Config.Animations) do
     enum.labels[preset.id] = preset.label
 end
 
-local openAdminMenu   -- forward declaration
+local registerMainMenu   -- forward declaration
 
--- save one setting, update the local copy, and refresh the menu
-local function saveSetting(settings, key, value)
+-- save one setting, update the local copy, and refresh the menu the change
+-- was made from; the main menu is also re-registered so its group summaries
+-- are fresh when navigating back
+local function saveSetting(settings, key, value, refresh)
     settings[key] = value
     TriggerServerEvent('rc_idcheck:saveSettings', { [key] = value })
-    openAdminMenu(settings)
+    registerMainMenu(settings)
+    refresh(settings)
 end
 
 -- toggle row: flips the value on click
-local function toggleOption(settings, key, title)
+local function toggleOption(settings, key, title, refresh)
     return {
         title       = title,
         description = settings[key] and 'On' or 'Off',
         icon        = settings[key] and 'toggle-on' or 'toggle-off',
         iconColor   = settings[key] and '#f5c518' or '#9ca3af',
         onSelect    = function()
-            saveSetting(settings, key, not settings[key])
+            saveSetting(settings, key, not settings[key], refresh)
         end,
     }
 end
 
 -- enum row: opens a sub-menu listing the choices, current one marked
-local function enumOption(settings, key, title, icon)
+local function enumOption(settings, key, title, icon, parentId, refresh)
     local enum = ENUM_LABELS[key]
     return {
         title       = title,
@@ -304,23 +311,23 @@ local function enumOption(settings, key, title, icon)
                     title    = enum.labels[value],
                     icon     = settings[key] == value and 'circle-check' or 'circle',
                     onSelect = function()
-                        saveSetting(settings, key, value)
+                        saveSetting(settings, key, value, refresh)
                     end,
                 }
             end
             lib.registerContext({
-                id      = 'rc_idcheck_admin_' .. key,
+                id      = MAIN_MENU .. '_' .. key,
                 title   = title,
-                menu    = 'rc_idcheck_admin',
+                menu    = parentId,
                 options = options,
             })
-            lib.showContext('rc_idcheck_admin_' .. key)
+            lib.showContext(MAIN_MENU .. '_' .. key)
         end,
     }
 end
 
 -- number row: opens a single-field prompt
-local function numberOption(settings, key, title, icon, unit)
+local function numberOption(settings, key, title, icon, unit, refresh)
     local lim = Config.Limits[key]
     return {
         title       = title,
@@ -338,37 +345,104 @@ local function numberOption(settings, key, title, icon, unit)
             })
             local value = input and tonumber(input[1])
             if value then
-                saveSetting(settings, key, math.min(math.max(value, lim.min), lim.max))
+                saveSetting(settings, key, math.min(math.max(value, lim.min), lim.max), refresh)
             else
-                openAdminMenu(settings)   -- cancelled / empty: keep current, go back
+                refresh(settings)   -- cancelled / empty: keep current, go back
             end
         end,
     }
 end
 
-openAdminMenu = function(settings)
+-----------------------------------------------------------------------------
+-- Menu groups (each short enough to never scroll)
+-----------------------------------------------------------------------------
+
+local function openDisplayMenu(settings)
+    local id = MAIN_MENU .. '_display'
     lib.registerContext({
-        id      = 'rc_idcheck_admin',
-        title   = 'ID Check — Admin Settings',
+        id      = id,
+        title   = 'Display',
+        menu    = MAIN_MENU,
         options = {
-            toggleOption(settings, 'enabled', 'Script enabled'),
-            enumOption(settings, 'visibility', 'Visibility mode', 'eye'),
-            enumOption(settings, 'nameSource', 'Name source', 'id-card'),
-            enumOption(settings, 'renderMode', 'Render style', 'paintbrush'),
-            numberOption(settings, 'duration', 'Display duration', 'clock', 'seconds'),
-            numberOption(settings, 'range', 'Check range', 'ruler-horizontal', 'metres'),
-            numberOption(settings, 'cooldown', 'Cooldown', 'hourglass-half', 'seconds'),
-            toggleOption(settings, 'animation', 'Play animation on the presser'),
-            enumOption(settings, 'animationId', 'Animation style', 'person-walking'),
-            toggleOption(settings, 'hideAdmins', 'Hide admins from non-admin ID checks'),
+            enumOption(settings, 'visibility', 'Visibility mode', 'eye', id, openDisplayMenu),
+            enumOption(settings, 'nameSource', 'Name source', 'id-card', id, openDisplayMenu),
+            enumOption(settings, 'renderMode', 'Render style', 'paintbrush', id, openDisplayMenu),
         },
     })
+    lib.showContext(id)
+end
 
-    lib.showContext('rc_idcheck_admin')
+local function openTimingMenu(settings)
+    local id = MAIN_MENU .. '_timing'
+    lib.registerContext({
+        id      = id,
+        title   = 'Timing & Range',
+        menu    = MAIN_MENU,
+        options = {
+            numberOption(settings, 'duration', 'Display duration', 'clock', 'seconds', openTimingMenu),
+            numberOption(settings, 'range', 'Check range', 'ruler-horizontal', 'metres', openTimingMenu),
+            numberOption(settings, 'cooldown', 'Cooldown', 'hourglass-half', 'seconds', openTimingMenu),
+        },
+    })
+    lib.showContext(id)
+end
+
+local function openAnimationMenu(settings)
+    local id = MAIN_MENU .. '_animation'
+    lib.registerContext({
+        id      = id,
+        title   = 'Animation',
+        menu    = MAIN_MENU,
+        options = {
+            toggleOption(settings, 'animation', 'Play animation on the presser', openAnimationMenu),
+            enumOption(settings, 'animationId', 'Animation style', 'person-walking', id, openAnimationMenu),
+        },
+    })
+    lib.showContext(id)
+end
+
+local function openMainMenu(settings)
+    registerMainMenu(settings)
+    lib.showContext(MAIN_MENU)
+end
+
+registerMainMenu = function(settings)
+    lib.registerContext({
+        id      = MAIN_MENU,
+        title   = 'ID Check — Admin Settings',
+        options = {
+            toggleOption(settings, 'enabled', 'Script enabled', openMainMenu),
+            {
+                title       = 'Display',
+                description = ENUM_LABELS.visibility.labels[settings.visibility],
+                icon        = 'eye',
+                arrow       = true,
+                onSelect    = function() openDisplayMenu(settings) end,
+            },
+            {
+                title       = 'Timing & Range',
+                description = ('%ss / %sm / %ss cooldown'):format(
+                    settings.duration, settings.range, settings.cooldown),
+                icon        = 'clock',
+                arrow       = true,
+                onSelect    = function() openTimingMenu(settings) end,
+            },
+            {
+                title       = 'Animation',
+                description = settings.animation
+                    and (ENUM_LABELS.animationId.labels[settings.animationId] or 'On')
+                    or 'Off',
+                icon        = 'person-walking',
+                arrow       = true,
+                onSelect    = function() openAnimationMenu(settings) end,
+            },
+            toggleOption(settings, 'hideAdmins', 'Hide admins from non-admin ID checks', openMainMenu),
+        },
+    })
 end
 
 RegisterNetEvent('rc_idcheck:openAdmin', function(settings)
-    openAdminMenu(settings)
+    openMainMenu(settings)
 end)
 
 -----------------------------------------------------------------------------

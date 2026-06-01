@@ -36,8 +36,9 @@ animation and their own tag renders in **yellow**; everyone else's is white.
 | Animation style | Tablet check / Clipboard / Phone check / Binoculars / Salute | Tablet check |
 | Hide admins from non-admin ID checks | on / off | on |
 
-Each setting is a row in the menu — toggles flip on click, dropdowns open a
-sub-menu, numbers open a small prompt (cancel keeps the current value).
+Settings are grouped into short sub-menus (Display, Timing & Range,
+Animation) so no menu ever needs scrolling — toggles flip on click, dropdowns
+open a sub-menu, numbers open a small prompt (cancel keeps the current value).
 Animation presets are defined in `Config.Animations` — add your own entries
 (id, label, dict, anim, optional prop) and they automatically appear in the
 menu.
