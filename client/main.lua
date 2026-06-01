@@ -1,7 +1,7 @@
 local active = {}            -- [serverId] = { name, presser, expires }
 local drawDistance = 15.0    -- updated from each show payload (range + buffer)
 local threadRunning = false
-local lastHtml = ''
+local lastPayload = ''
 
 local animPlaying = false
 local tabletProp = nil
@@ -14,14 +14,6 @@ RegisterCommand(Config.Command, function()
     TriggerServerEvent('rc_idcheck:request')
 end, false)
 RegisterKeyMapping(Config.Command, 'Check nearby player IDs', 'keyboard', Config.DefaultKey)
-
------------------------------------------------------------------------------
--- Helpers
------------------------------------------------------------------------------
-
-local function escapeHtml(s)
-    return (tostring(s):gsub('[&<>]', { ['&'] = '&amp;', ['<'] = '&lt;', ['>'] = '&gt;' }))
-end
 
 -----------------------------------------------------------------------------
 -- Animation (presser only — ped tasks & networked props sync to other players)
@@ -83,10 +75,13 @@ end
 -- Render
 -----------------------------------------------------------------------------
 
-local function buildHtml()
+-- Build the list of tags to draw this frame. The NUI side keeps one DOM
+-- element per serverId and only updates positions, so per-frame updates
+-- never destroy/recreate elements (which would replay the pop-in animation).
+local function buildTags()
     local now = GetGameTimer()
     local myCoords = GetEntityCoords(PlayerPedId())
-    local parts = {}
+    local tags = {}
 
     for serverId, tag in pairs(active) do
         if now >= tag.expires then
@@ -104,21 +99,21 @@ local function buildHtml()
                         coords.z + Config.OffsetZ
                     )
                     if onScreen then
-                        parts[#parts + 1] = table.concat({
-                            '<div class="idc-anchor" style="left:', sx * 100, '%;top:', sy * 100, '%;">',
-                            '<div class="idc-bubble', tag.presser and ' idc-presser' or '', '">',
-                            '<span class="idc-icon"><i class="fas fa-id-card"></i></span>',
-                            '<span class="idc-id">', serverId, '</span>',
-                            '<span class="idc-name">', escapeHtml(tag.name), '</span>',
-                            '</div></div>',
-                        })
+                        tags[#tags + 1] = {
+                            key     = serverId,
+                            id      = serverId,
+                            name    = tag.name,
+                            presser = tag.presser,
+                            x       = sx,
+                            y       = sy,
+                        }
                     end
                 end
             end
         end
     end
 
-    return table.concat(parts)
+    return tags
 end
 
 local function startThread()
@@ -127,21 +122,22 @@ local function startThread()
 
     CreateThread(function()
         while next(active) ~= nil do
-            local html = buildHtml()
-            if html ~= lastHtml then
+            local tags = buildTags()
+            local payload = json.encode(tags)
+            if payload ~= lastPayload then
                 if Config.Debug then
-                    print(('[rc_idcheck] SendNUIMessage html length=%d'):format(#html))
+                    print(('[rc_idcheck] SendNUIMessage tags=%d'):format(#tags))
                 end
-                SendNUIMessage({ action = 'render', html = html })
-                lastHtml = html
+                SendNUIMessage({ action = 'render', tags = tags })
+                lastPayload = payload
             end
             Wait(0)
         end
 
         -- nothing left to show
-        if lastHtml ~= '' then
-            SendNUIMessage({ action = 'render', html = '' })
-            lastHtml = ''
+        if lastPayload ~= '' then
+            SendNUIMessage({ action = 'render', tags = {} })
+            lastPayload = ''
         end
         threadRunning = false
     end)
