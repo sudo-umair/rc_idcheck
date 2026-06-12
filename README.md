@@ -1,6 +1,6 @@
 # rc_idcheck
 
-ESX proximity ID check. Press **Z** to show the server ID and name of every nearby
+Proximity ID check for **ESX & QBCore**. Press **Z** to show the server ID and name of every nearby
 player above their head as a 3D NUI tag. The presser plays a tablet "checking"
 animation and their own tag renders in **yellow**; everyone else's is white.
 
@@ -43,9 +43,10 @@ Animation presets are defined in `Config.Animations` — add your own entries
 (id, label, dict, anim, optional prop) and they automatically appear in the
 menu.
 
-Access is restricted to the ESX groups in `Config.AdminGroups`
-(default: `admin`, `superadmin`). The save event re-validates the group
-server-side.
+Access is restricted to the framework groups in `Config.AdminGroups`
+(ESX default: `admin`, `superadmin`; QBCore default: `admin`, `god`), plus
+anyone with the `rcidcheck.admin` ace permission. The save event re-validates
+the group server-side.
 
 ### Admin stealth behaviour
 
@@ -72,7 +73,7 @@ In every mode the presser's own tag is included and rendered yellow.
 ## Installation
 
 1. Drop `rc_idcheck` into your resources folder.
-2. Add to `server.cfg` **after** `es_extended` and `ox_lib`:
+2. Add to `server.cfg` **after** your framework and `ox_lib`:
 
    ```cfg
    ensure rc_idcheck
@@ -82,7 +83,7 @@ In every mode the presser's own tag is included and rendered yellow.
 
 ## Dependencies
 
-- [es_extended](https://github.com/esx-framework/esx_core)
+- [es_extended](https://github.com/esx-framework/esx_core) **or** [qb-core](https://github.com/qbcore-framework/qb-core) (auto-detected; set `Config.Framework` to force one)
 - [ox_lib](https://github.com/overextended/ox_lib)
 
 ## Notes

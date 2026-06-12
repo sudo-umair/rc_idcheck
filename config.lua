@@ -4,7 +4,8 @@ Config = {}
 -- General
 -----------------------------------------------------------------------------
 
-Config.Debug = false   -- print diagnostics to server & client (F8) consoles
+Config.Framework = 'auto'   -- 'auto' | 'esx' | 'qb' — which framework to bind to ('auto' detects whichever is running)
+Config.Debug     = false    -- print diagnostics to server & client (F8) consoles
 
 -----------------------------------------------------------------------------
 -- Default runtime settings
@@ -18,7 +19,7 @@ Config.Defaults = {
     visibility = 'presser',    -- 'presser'        = only the presser sees the tags
                                -- 'everyone'       = everyone nearby sees all tags
                                -- 'presser_tagged' = presser sees all, tagged players see their own
-    nameSource = 'character',  -- 'character' = ESX character name
+    nameSource = 'character',  -- 'character' = RP character name (ESX/QBCore)
                                -- 'account'   = FiveM account/player name
                                -- 'both'      = "Character (Account)"
     renderMode = 'nui',        -- 'nui'    = styled HTML bubbles
@@ -40,11 +41,15 @@ Config.Limits = {
 
 -----------------------------------------------------------------------------
 -- Admin access
--- ESX groups that may open the admin menu AND are hidden when the
--- "hide admins" setting is enabled.
+-- Framework groups that may open the admin menu AND are hidden when the
+-- "hide admins" setting is enabled. The ace permission `rcidcheck.admin`
+-- also grants access on any framework.
 -----------------------------------------------------------------------------
 
-Config.AdminGroups  = { 'admin', 'superadmin' }
+Config.AdminGroups = {
+    esx = { 'admin', 'superadmin' },
+    qb  = { 'admin', 'god' },
+}
 Config.AdminCommand = 'idcheckadmin'
 
 -----------------------------------------------------------------------------

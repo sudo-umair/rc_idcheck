@@ -1,5 +1,3 @@
-local ESX = exports['es_extended']:getSharedObject()
-
 local KVP_KEY = 'rc_idcheck:settings'
 
 local settings = {}
@@ -51,25 +49,18 @@ local function notify(src, msg, ntype)
     })
 end
 
-local function isAdminGroup(group)
-    for _, g in ipairs(Config.AdminGroups) do
-        if group == g then return true end
-    end
-    return false
-end
-
-local function isAdmin(xPlayer)
-    return xPlayer ~= nil and isAdminGroup(xPlayer.getGroup())
-end
-
 -- Resolve the display name for a player according to the current name source.
-local function resolveName(xPlayer)
+-- Falls back to the account name when no framework character is available.
+local function resolveName(src)
+    local accountName = GetPlayerName(src)
     if settings.nameSource == 'account' then
-        return GetPlayerName(xPlayer.source)
-    elseif settings.nameSource == 'both' then
-        return ('%s (%s)'):format(xPlayer.getName(), GetPlayerName(xPlayer.source))
+        return accountName
     end
-    return xPlayer.getName()   -- 'character'
+    local charName = Bridge.GetCharacterName(src)
+    if settings.nameSource == 'both' then
+        return ('%s (%s)'):format(charName or accountName, accountName)
+    end
+    return charName or accountName   -- 'character'
 end
 
 -----------------------------------------------------------------------------
@@ -103,29 +94,26 @@ RegisterNetEvent('rc_idcheck:request', function()
         lastUsed[src] = now
     end
 
-    local xPresser = ESX.GetPlayerFromId(src)
-    if not xPresser then return end
-
     local presserPed = GetPlayerPed(src)
     if presserPed == 0 then return end
 
     local presserCoords = GetEntityCoords(presserPed)
-    local presserIsAdmin = isAdmin(xPresser)
+    local presserIsAdmin = Bridge.IsAdmin(src)
 
     -- gather everyone in range — the presser included, so their own yellow tag shows
     local tags = {}      -- full unfiltered list (server only, holds isAdmin)
     local nearby = {}    -- [src] = isAdmin, used for routing in 'everyone' mode
 
-    for _, xTarget in pairs(ESX.GetExtendedPlayers()) do
-        local targetSrc = xTarget.source
+    for _, playerSrc in ipairs(GetPlayers()) do
+        local targetSrc = tonumber(playerSrc)
         local targetPed = GetPlayerPed(targetSrc)
         if targetPed ~= 0 then
             local dist = #(GetEntityCoords(targetPed) - presserCoords)
             if dist <= settings.range then
-                local targetIsAdmin = isAdmin(xTarget)
+                local targetIsAdmin = Bridge.IsAdmin(targetSrc)
                 tags[#tags + 1] = {
                     id      = targetSrc,
-                    name    = resolveName(xTarget),
+                    name    = resolveName(targetSrc),
                     presser = targetSrc == src,
                     isAdmin = targetIsAdmin,
                 }
@@ -185,8 +173,7 @@ end)
 
 RegisterCommand(Config.AdminCommand, function(source)
     if source == 0 then return end   -- the menu is a client UI; console can't use it
-    local xPlayer = ESX.GetPlayerFromId(source)
-    if not isAdmin(xPlayer) then
+    if not Bridge.IsAdmin(source) then
         notify(source, 'You are not authorized to use /' .. Config.AdminCommand)
         return
     end
@@ -206,8 +193,7 @@ end
 
 RegisterNetEvent('rc_idcheck:saveSettings', function(new)
     local src = source
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if not isAdmin(xPlayer) then return end   -- never trust the client
+    if not Bridge.IsAdmin(src) then return end   -- never trust the client
     if type(new) ~= 'table' then return end
 
     local clean = {}
